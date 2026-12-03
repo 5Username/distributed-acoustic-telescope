@@ -1,0 +1,11 @@
+firmware/target/
+mesh/bin/
+**/__pycache__/
+*.pyc
+.venv/
+dashboard/node_modules/
+dashboard/.next/
+.env
+.env.*
+*.log
+.DS_Store

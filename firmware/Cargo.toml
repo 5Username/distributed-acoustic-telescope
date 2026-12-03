@@ -1,0 +1,12 @@
+[package]
+name = "dat-node"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+heapless = "0.8"
+embedded-hal = "1.0"
+
+[profile.release]
+opt-level = "s"
+lto = true

@@ -1,0 +1,3 @@
+numpy
+scipy
+# localization and offline analysis only; no field audio pipelines that retain raw data by default
