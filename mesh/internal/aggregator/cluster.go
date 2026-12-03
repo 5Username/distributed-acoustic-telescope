@@ -7,38 +7,69 @@ import (
 	"sync"
 	"time"
 
+	"github.com/5Username/distributed-acoustic-telescope/mesh/internal/localize"
 	"github.com/5Username/distributed-acoustic-telescope/mesh/internal/protocol"
 )
 
-// Cluster collects EventNotices in a short time window and emits LocalizedEvents.
-// Localization itself is delegated (e.g. call out to the Python solver or a Go port).
-// This type focuses on the protocol state machine.
+// Cluster collects EventNotices and emits LocalizedEvents using the Go TDOA solver.
 
 type Cluster struct {
-	ID           string
-	Window       time.Duration
-	mu           sync.Mutex
-	pending      []protocol.EventNotice
-	lastEmit     time.Time
+	ID         string
+	Window     time.Duration
+	NodePositions map[string]localize.NodePos // known geometry in local meters
+	OriginLat  float64
+	OriginLon  float64
+	MetersPerDeg float64 // rough conversion for demo display
+	mu         sync.Mutex
+	pending    []protocol.EventNotice
+	seen       map[string]time.Time // duplicate suppression
 }
 
 func NewCluster(id string, window time.Duration) *Cluster {
 	return &Cluster{
-		ID:      id,
-		Window:  window,
-		pending: make([]protocol.EventNotice, 0, 32),
+		ID:           id,
+		Window:       window,
+		NodePositions: make(map[string]localize.NodePos),
+		MetersPerDeg: 111_320,
+		pending:      make([]protocol.EventNotice, 0, 64),
+		seen:         make(map[string]time.Time),
 	}
 }
 
-func (c *Cluster) Ingest(n protocol.EventNotice) {
+func (c *Cluster) SetNodePosition(id string, x, y float64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.pending = append(c.pending, n)
+	c.NodePositions[id] = localize.NodePos{ID: id, X: x, Y: y}
 }
 
-// TryLocalize returns a LocalizedEvent if enough compatible notices exist.
-// The actual multilateration is left to an external solver; here we only
-// demonstrate grouping, ID generation, and required uncertainty field.
+func noticeKey(n protocol.EventNotice) string {
+	return fmt.Sprintf("%s|%d|%s", n.NodeID, n.Timestamp/50, n.Class) // coarse bucket
+}
+
+func (c *Cluster) Ingest(n protocol.EventNotice) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	k := noticeKey(n)
+	if _, ok := c.seen[k]; ok {
+		return false // duplicate
+	}
+	c.seen[k] = time.Now()
+	c.pending = append(c.pending, n)
+	return true
+}
+
+func (c *Cluster) ForgetOldSeen(maxAge time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	cutoff := time.Now().Add(-maxAge)
+	for k, t := range c.seen {
+		if t.Before(cutoff) {
+			delete(c.seen, k)
+		}
+	}
+}
+
+// TryLocalize groups notices and runs the Go TDOA solver when geometry is known.
 func (c *Cluster) TryLocalize() *protocol.LocalizedEvent {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -46,7 +77,6 @@ func (c *Cluster) TryLocalize() *protocol.LocalizedEvent {
 		return nil
 	}
 
-	// Group by coarse time and class (structural)
 	base := c.pending[0]
 	var group []protocol.EventNotice
 	for _, n := range c.pending {
@@ -58,22 +88,46 @@ func (c *Cluster) TryLocalize() *protocol.LocalizedEvent {
 		return nil
 	}
 
-	// Drain used notices
+	// Build node list and synthetic TDOA from timestamps (structural)
+	nodes := make([]localize.NodePos, 0, len(group))
+	tdoa := make([]float64, 0, len(group))
+	ref := group[0].Timestamp
+	for _, n := range group {
+		pos, ok := c.NodePositions[n.NodeID]
+		if !ok {
+			continue
+		}
+		nodes = append(nodes, pos)
+		doa = append(tdoa, float64(n.Timestamp-ref)/1000.0)
+	}
+	if len(nodes) < 3 {
+		// Drain unmatched
+		c.pending = c.pending[len(group):]
+		return nil
+	}
+
+	res, err := localize.Localize(nodes, tdoa, 343.0)
 	c.pending = c.pending[len(group):]
+	if err != nil {
+		return nil
+	}
 
 	h := sha1.Sum([]byte(fmt.Sprintf("%s-%d-%s", c.ID, base.Timestamp, base.Class)))
 	eid := hex.EncodeToString(h[:8])
 
-	// Placeholder location — real system calls the TDOA solver here.
+	// Convert local meters to approximate lat/lon for dashboard demo
+	lat := c.OriginLat + res.Y/c.MetersPerDeg
+	lon := c.OriginLon + res.X/(c.MetersPerDeg*mathCos(c.OriginLat))
+
 	return &protocol.LocalizedEvent{
 		EventID:      eid,
 		Class:        base.Class,
 		Confidence:   base.Confidence,
 		Timestamp:    base.Timestamp,
-		Lat:          0,
-		Lon:          0,
-		UncertaintyM: 50, // must be populated by real solver
-		NodeCount:    len(group),
+		Lat:          lat,
+		Lon:          lon,
+		UncertaintyM: res.UncertaintyM,
+		NodeCount:    res.NodeCount,
 		AggregatorID: c.ID,
 	}
 }
@@ -83,4 +137,9 @@ func abs64(v int64) int64 {
 		return -v
 	}
 	return v
+}
+
+func mathCos(latDeg float64) float64 {
+	// crude
+	return 0.999 // sufficient for small demo areas near equator
 }

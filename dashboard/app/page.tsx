@@ -1,44 +1,47 @@
 import EventMap from "./components/EventMap";
+import { listEvents } from "../lib/store";
 
-// Demo events with uncertainty — replace with API data in production.
-const demoEvents = [
-  {
-    id: "1",
-    class: "GunshotLike",
-    confidence: 0.91,
-    lat: 0.52,
-    lon: 35.27,
-    uncertainty_m: 45,
-    timestamp: Date.now() - 600000,
-  },
-  {
-    id: "2",
-    class: "Vehicle",
-    confidence: 0.84,
-    lat: 0.48,
-    lon: 35.22,
-    uncertainty_m: 80,
-    timestamp: Date.now() - 300000,
-  },
-  {
-    id: "3",
-    class: "Wildlife",
-    confidence: 0.77,
-    lat: 0.55,
-    lon: 35.33,
-    uncertainty_m: 120,
-    timestamp: Date.now() - 120000,
-  },
-];
+export default async function Home() {
+  const stored = await listEvents(50).catch(() => []);
+  const events =
+    stored.length > 0
+      ? stored.map((e) => ({
+          id: e.id,
+          class: e.class,
+          confidence: e.confidence,
+          lat: e.lat,
+          lon: e.lon,
+          uncertainty_m: e.uncertainty_m,
+          timestamp: e.timestamp,
+        }))
+      : [
+          {
+            id: "demo-1",
+            class: "GunshotLike",
+            confidence: 0.91,
+            lat: 0.52,
+            lon: 35.27,
+            uncertainty_m: 45,
+            timestamp: Date.now() - 600000,
+          },
+          {
+            id: "demo-2",
+            class: "Vehicle",
+            confidence: 0.84,
+            lat: 0.48,
+            lon: 35.22,
+            uncertainty_m: 80,
+            timestamp: Date.now() - 300000,
+          },
+        ];
 
-export default function Home() {
   return (
     <main style={{ padding: "1.5rem", fontFamily: "system-ui", maxWidth: 1000, margin: "0 auto" }}>
       <h1>Distributed Acoustic Telescope</h1>
       <p style={{ color: "#444" }}>
-        Localized events with uncertainty. Metadata only — no audio.
+        Localized events with uncertainty. Metadata only — no audio. API requires DAT_API_KEY.
       </p>
-      <EventMap events={demoEvents} />
+      <EventMap events={events} />
       <section style={{ marginTop: "1.5rem" }}>
         <h2>Recent events</h2>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
@@ -47,17 +50,19 @@ export default function Home() {
               <th style={{ padding: 6 }}>Class</th>
               <th style={{ padding: 6 }}>Conf</th>
               <th style={{ padding: 6 }}>Uncertainty</th>
+              <th style={{ padding: 6 }}>Nodes</th>
               <th style={{ padding: 6 }}>Location</th>
             </tr>
           </thead>
           <tbody>
-            {demoEvents.map((e) => (
+            {events.map((e: any) => (
               <tr key={e.id} style={{ borderBottom: "1px solid #eee" }}>
                 <td style={{ padding: 6 }}>{e.class}</td>
                 <td style={{ padding: 6 }}>{(e.confidence * 100).toFixed(0)}%</td>
-                <td style={{ padding: 6 }}>±{e.uncertainty_m} m</td>
+                <td style={{ padding: 6 }}>±{Number(e.uncertainty_m).toFixed(0)} m</td>
+                <td style={{ padding: 6 }}>{e.node_count ?? "—"}</td>
                 <td style={{ padding: 6 }}>
-                  {e.lat.toFixed(3)}, {e.lon.toFixed(3)}
+                  {Number(e.lat).toFixed(3)}, {Number(e.lon).toFixed(3)}
                 </td>
               </tr>
             ))}

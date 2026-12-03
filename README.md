@@ -2,30 +2,31 @@
 
 Privacy-preserving distributed acoustic sensing for **authorized** research, environmental monitoring, and community security.
 
-**Hard rules:** no continuous raw audio backhaul; on-device / edge processing; metadata + localization estimates only; uncertainty required; open for audit.
+**Hard rules:** no continuous raw audio; metadata + localization + uncertainty only; authorization required before field work.
 
-## Cycle 2 status
-- Python TDOA mathematics + small-array simulation
-- Rust on-node pipeline + timing model
-- Go cluster aggregator protocol (EventNotice → LocalizedEvent)
-- Operator map with uncertainty circles
-- Strict data-minimization & authorization protocol
+## Cycle 3 status
+- Go TDOA localizer integrated into cluster aggregator
+- Dashboard API: API-key auth + persistence (uncertainty required)
+- Multi-cluster simulation with duplicate suppression
+- Controlled test-range experiment plan (authorization-first)
 
-## Quick links
-- [Architecture](docs/architecture.md)
-- [Privacy & dual-use](docs/privacy-and-dual-use.md)
+## Quick commands
+```bash
+# Multi-cluster simulation
+cd mesh && go run ./cmd/sim_multicluster
+
+# Aggregator demo
+go run ./cmd/aggregator
+
+# Dashboard
+cd dashboard && npm install
+DAT_API_KEY=devkey npm run dev
+```
+
+## Docs
 - [Authorization & minimization](docs/authorization-and-minimization.md)
-
-## Local demo (dashboard)
-```bash
-cd dashboard && npm install && npm run dev
-```
-
-## Localization simulation
-```bash
-cd analysis/localization
-python tdoa.py
-```
+- [Test-range experiment plan](docs/test-range-experiment-plan.md)
+- [Privacy & dual-use](docs/privacy-and-dual-use.md)
 
 ## License
 See LICENSE.
