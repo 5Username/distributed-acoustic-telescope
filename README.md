@@ -1,33 +1,31 @@
 # Distributed Acoustic Telescope
 
-**Privacy-preserving distributed acoustic sensing for authorized research, environmental monitoring, and community security.**
+Privacy-preserving distributed acoustic sensing for **authorized** research, environmental monitoring, and community security.
 
-## Mandate
-Design arrays of large numbers of low-cost sensors (buried, surface, or floating) that detect and localize:
-- Gunshot-like impulsive events
-- Wildlife
-- Vehicles
-- Certain underground / ground-coupled acoustic activity
+**Hard rules:** no continuous raw audio backhaul; on-device / edge processing; metadata + localization estimates only; uncertainty required; open for audit.
 
-across wide areas (conceptually tens of kilometers scale).
+## Cycle 2 status
+- Python TDOA mathematics + small-array simulation
+- Rust on-node pipeline + timing model
+- Go cluster aggregator protocol (EventNotice → LocalizedEvent)
+- Operator map with uncertainty circles
+- Strict data-minimization & authorization protocol
 
-## Non-negotiable constraints
-- **No continuous raw audio backhaul**
-- On-device or near-edge heavy filtering and feature extraction
-- Only high-confidence event metadata, coarse features, and localization estimates leave the local network
-- Privacy-preserving and dual-use aware by design
-- Open architecture for independent audit
+## Quick links
+- [Architecture](docs/architecture.md)
+- [Privacy & dual-use](docs/privacy-and-dual-use.md)
+- [Authorization & minimization](docs/authorization-and-minimization.md)
 
-## Intended use
-Authorized research, environmental (wildlife), and community-security applications. Covert mass surveillance or unauthorized monitoring of people is explicitly out of scope.
+## Local demo (dashboard)
+```bash
+cd dashboard && npm install && npm run dev
+```
 
-## Languages & stack
-- **Rust** — edge firmware, real-time DSP, on-device classification
-- **Python** — offline analysis, localization solvers, model training, Grok integration
-- **Go** — mesh / delay-tolerant networking, gateway services
-- **TypeScript** — Vercel operator dashboard and API
+## Localization simulation
+```bash
+cd analysis/localization
+python tdoa.py
+```
 
-## Status
-Cycle 1 — charter, architecture, privacy/dual-use analysis, repository skeleton.
-
-No performance, range, or localization-accuracy numbers are claimed.
+## License
+See LICENSE.

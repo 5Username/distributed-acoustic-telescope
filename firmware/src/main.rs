@@ -1,4 +1,4 @@
-// Distributed Acoustic Telescope — edge node firmware scaffold (Rust)
+// Distributed Acoustic Telescope — edge node firmware scaffold
 // On-device detection only. No continuous audio egress.
 
 #![no_std]
@@ -6,9 +6,13 @@
 
 use core::panic::PanicInfo;
 
-mod dsp;
 mod classifier;
+mod dsp;
 mod event;
+mod pipeline;
+mod timing;
+
+use pipeline::NodePipeline;
 
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
@@ -17,9 +21,14 @@ fn panic(_info: &PanicInfo) -> ! {
 
 #[no_mangle]
 pub extern "C" fn main() -> ! {
-    // Future: init ADC / I2S / geophone front-end, RTC, radio.
-    // Loop: sample → features → classify → emit metadata event notice if confident.
+    let mut pipe = NodePipeline::new(1);
+    let mut window = [0i16; 512];
+
     loop {
-        // Placeholder
+        // Real system: fill window from ADC/I2S/geophone DMA, then:
+        pipe.timebase.tick(10); // structural tick
+        let _notice = pipe.process_window(&window);
+        // if let Some(n) = _notice { radio_send_metadata(&n); }
+        window.fill(0); // never retain raw samples
     }
 }
